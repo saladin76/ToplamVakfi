@@ -94,7 +94,18 @@ export async function readContent(db: Store, kind: ContentKind, id: string) {
   if (kind === "campaigns") {
     const updates = rows(row.updates);
     if (updates.length) {
-      const videos = await db.model("video").findMany({ where: { sourceUpdateId: { in: updates.map(update => update.id) } }, select: { id: true, sourceUpdateId: true } });
+      /* Which updates were copied into the video library. ToplamVakfi has no
+         video library (no Video model): asking for it threw, and every
+         campaign with an update failed to open in the editor. */
+      let videoModel: Delegate | null = null;
+      try {
+        videoModel = db.model("video");
+      } catch {
+        videoModel = null;
+      }
+      const videos = videoModel
+        ? await videoModel.findMany({ where: { sourceUpdateId: { in: updates.map(update => update.id) } }, select: { id: true, sourceUpdateId: true } })
+        : [];
       row.updates = updates.map(update => ({ ...update, libraryVideoId: videos.find(video => video.sourceUpdateId === update.id)?.id || null }));
     }
   }
