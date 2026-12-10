@@ -1,12 +1,19 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { messagesFor } from "@/i18n/locale-messages";
+import { listProjects } from "./projects";
+import { FIELD_PHOTOS } from "./achievements";
 import {
   CONTENT_LOCALES,
   parseHomeContent,
   parsePartners,
   pickText,
+  storyCardView,
+  type FieldPhoto,
+  type FieldPhotoView,
   type HomeContentConfig,
+  type StoryCard,
+  type StoryCardView,
   type PartnerItem,
   type PartnersConfig,
   type PartnerView,
@@ -69,4 +76,86 @@ export async function readPartnerViews(locale: string): Promise<PartnerView[]> {
     logo: item.logo,
     url: item.url,
   }));
+}
+
+// ── Project stories and the «من الميدان» grid ─────────────────────────────────
+
+type ProjectRef = { slug: string; image: string | null };
+
+/**
+ * The published campaigns these stories and photos link to, by id, with this
+ * language's slug and the campaign's own photo. One cached list read, not a
+ * query per card; a campaign switched off or deleted simply drops its link.
+ */
+async function projectRefs(ids: Array<string | null>, locale: string): Promise<Map<string, ProjectRef>> {
+  const wanted = new Set(ids.filter((id): id is string => Boolean(id)));
+  const refs = new Map<string, ProjectRef>();
+  if (!wanted.size) return refs;
+  try {
+    for (const project of await listProjects(locale)) {
+      if (wanted.has(project.id)) refs.set(project.id, { slug: project.slug, image: project.image ?? null });
+    }
+  } catch (e) {
+    console.error("site-content projectRefs:", e);
+  }
+  return refs;
+}
+
+/**
+ * «قصص من مشاريعنا» as the dashboard lists them, in this language. Empty when
+ * the dashboard has none: each page then shows its own translated story.
+ */
+export async function readStoryCards(locale: string, content?: HomeContentConfig): Promise<StoryCardView[]> {
+  const cards = (content ?? (await readHomeContentCached())).stories ?? [];
+  if (!cards.length) return [];
+  const refs = await projectRefs(cards.map((card) => card.campaignId), locale);
+  return cards
+    .map((card) => storyCardView(card, locale, card.campaignId ? refs.get(card.campaignId) ?? null : null))
+    .filter((card): card is StoryCardView => card !== null);
+}
+
+/** Today's «من الميدان» photos from the translations, in the editable shape (the dashboard's starting list). */
+export function defaultFieldPhotos(): FieldPhoto[] {
+  return FIELD_PHOTOS.map((photo) => {
+    const text: FieldPhoto["text"] = {};
+    for (const locale of CONTENT_LOCALES) {
+      const field = ((messagesFor(locale).tvImpact ?? {}) as Record<string, unknown>).field as Record<string, string> | undefined;
+      if (field?.[photo.id]) text[locale] = { caption: field[photo.id] };
+    }
+    return { id: photo.id, image: photo.image, text, campaignId: null };
+  });
+}
+
+/** The «من الميدان» grid as the achievements page draws it, in this language. */
+export async function readFieldPhotoViews(locale: string): Promise<FieldPhotoView[]> {
+  const stored = (await readHomeContentCached()).fieldPhotos;
+  const photos = stored ?? defaultFieldPhotos();
+  const refs = await projectRefs(photos.map((photo) => photo.campaignId), locale);
+  return photos
+    .filter((photo): photo is FieldPhoto & { image: string } => Boolean(photo.image))
+    .map((photo) => ({
+      id: photo.id,
+      image: photo.image,
+      caption: pickText(photo.text, locale, "caption") ?? "",
+      projectSlug: photo.campaignId ? refs.get(photo.campaignId)?.slug ?? null : null,
+    }));
+}
+
+/** The stories page's own translated story, in the editable shape (the dashboard's starting list). */
+export function defaultStoryCards(): StoryCard[] {
+  const text: StoryCard["text"] = {};
+  for (const locale of CONTENT_LOCALES) {
+    const story = (((messagesFor(locale).tvStories ?? {}) as Record<string, unknown>).story1 ?? {}) as Record<string, string>;
+    if (story.title) text[locale] = { title: story.title, text: story.text ?? "", tag: story.tag ?? "" };
+  }
+  return [{ id: "s1", text, image: null, campaignId: null }];
+}
+
+/** The homepage content with the site's own stories and photos filled in where nothing is saved yet. */
+export function withContentDefaults(content: HomeContentConfig): HomeContentConfig {
+  return {
+    ...content,
+    stories: content.stories ?? defaultStoryCards(),
+    fieldPhotos: content.fieldPhotos ?? defaultFieldPhotos(),
+  };
 }

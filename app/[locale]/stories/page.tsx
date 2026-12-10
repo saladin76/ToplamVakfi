@@ -5,7 +5,7 @@ import { slugFor } from "@/lib/minbar/routes";
 import { listProjects } from "@/lib/minbar/projects";
 import MinbarMessages from "@/components/minbar/MinbarMessages";
 import StoriesPage from "@/components/minbar/foundation/StoriesPage";
-import { readHomeContentCached } from "@/lib/minbar/site-content-read";
+import { readHomeContentCached, readStoryCards } from "@/lib/minbar/site-content-read";
 import { youtubeEmbedUrl } from "@/lib/minbar/site-content";
 
 interface Props {
@@ -14,6 +14,9 @@ interface Props {
 
 /** The page's own namespaces, on top of the shell bundle. */
 const NAMESPACES = ["about", "tvStories"] as const;
+
+/** The stories and the video are edited in the dashboard; its Save refreshes this page at once, else within a minute. */
+export const revalidate = 60;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -50,13 +53,16 @@ async function findStoryProject(locale: string): Promise<{ slug: string; image: 
 /** Stories  `ToplamVakfi-design/Toplum Vakfı Stories.dc.html`. */
 export default async function Stories({ params }: Props) {
   const { locale } = await params;
-  const [project, content] = await Promise.all([findStoryProject(locale), readHomeContentCached()]);
-  /* The video box's film and cover, from `/dashboard/home-content`. */
+  const content = await readHomeContentCached();
+  /* The project stories and the video box, from `/dashboard/home-content`.
+     The translated story's project is only looked up when no story is listed. */
+  const stories = await readStoryCards(locale, content);
+  const project = stories.length ? null : await findStoryProject(locale);
   const video = { embed: youtubeEmbedUrl(content.storiesVideo.url), cover: content.storiesVideo.cover };
 
   return (
     <MinbarMessages locale={locale} namespaces={NAMESPACES}>
-      <StoriesPage project={project} video={video} />
+      <StoriesPage project={project} stories={stories} video={video} />
     </MinbarMessages>
   );
 }

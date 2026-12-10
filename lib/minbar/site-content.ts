@@ -2,8 +2,10 @@
  * Homepage and site content the dashboard edits, stored as two optional JSON
  * fields on `GlobalSettings`:
  *
- *  - `homeContent`  the homepage slider's pictures, the featured «قصص من
- *    الواقع» story with its video, and the video box of the stories page;
+ *  - `homeContent`  the homepage slider's pictures, the «قصص من الواقع»
+ *    section with its video, the list of project stories («قصص من مشاريعنا»,
+ *    the first one featured on the homepage), the video box of the stories
+ *    page, and the «من الميدان» photo grid of the achievements page;
  *  - `partners`     the partners shown as logos on the partnerships page and
  *    the homepage strip.
  *
@@ -25,6 +27,13 @@ export type LocalizedFields<K extends string> = Partial<Record<ContentLocale, Pa
 export const STORY_TEXT_FIELDS = ["title", "lead", "storyTitle", "storyProject", "storyText", "watch", "caption"] as const;
 export type StoryTextField = (typeof STORY_TEXT_FIELDS)[number];
 
+/** One project story: the project's name and place, its story, and a small tag on its picture. */
+export const STORY_CARD_FIELDS = ["title", "text", "tag"] as const;
+export type StoryCardField = (typeof STORY_CARD_FIELDS)[number];
+
+export const FIELD_PHOTO_FIELDS = ["caption"] as const;
+export type FieldPhotoField = (typeof FIELD_PHOTO_FIELDS)[number];
+
 export const PARTNER_TEXT_FIELDS = ["name", "text", "country"] as const;
 export type PartnerTextField = (typeof PARTNER_TEXT_FIELDS)[number];
 
@@ -45,10 +54,34 @@ export interface HomeStoryConfig {
   videoCover: string | null;
 }
 
+/** A story in «قصص من مشاريعنا»; the first one is also the homepage's featured story. */
+export interface StoryCard {
+  id: string;
+  text: LocalizedFields<StoryCardField>;
+  /** The story's picture; empty uses the linked project's own photo. */
+  image: string | null;
+  /** «ادعم هذا المشروع» goes to this campaign; empty goes to all projects. */
+  campaignId: string | null;
+}
+
+/** A picture in the «من الميدان» grid, with the banner on it (project, place, year). */
+export interface FieldPhoto {
+  id: string;
+  image: string | null;
+  text: LocalizedFields<FieldPhotoField>;
+  /** The picture opens this campaign's page; empty keeps it a plain picture. */
+  campaignId: string | null;
+}
+
 export interface HomeContentConfig {
   /** The homepage slider, in order; empty uses the campaign photos as before. */
   heroImages: string[];
+  /** The «قصص من الواقع» section: its headings, video and caption. */
   story: HomeStoryConfig;
+  /** The project stories, in order; null until the dashboard saves a list (the site's own story then). */
+  stories: StoryCard[] | null;
+  /** The «من الميدان» grid; null until the dashboard saves one (the site's own photos then). */
+  fieldPhotos: FieldPhoto[] | null;
   /** «أناس حقيقيون تغيّرت حياتهم» on the stories page: a YouTube video and its cover. */
   storiesVideo: { url: string | null; cover: string | null };
 }
@@ -66,6 +99,8 @@ export interface PartnersConfig {
 }
 
 export const MAX_HERO_IMAGES = 8;
+export const MAX_STORIES = 24;
+export const MAX_FIELD_PHOTOS = 24;
 export const MAX_PARTNERS = 60;
 const MAX_TEXT = 2000;
 const MAX_URL = 1000;
@@ -73,6 +108,8 @@ const MAX_URL = 1000;
 export const DEFAULT_HOME_CONTENT: HomeContentConfig = {
   heroImages: [],
   story: { text: {}, image: null, campaignId: null, video: null, videoCover: null },
+  stories: null,
+  fieldPhotos: null,
   storiesVideo: { url: null, cover: null },
 };
 
@@ -142,13 +179,75 @@ function parseVideo(raw: unknown): SiteVideo | null {
   return null;
 }
 
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+const campaignIdOf = (raw: unknown): string | null => (typeof raw === "string" && OBJECT_ID.test(raw) ? raw : null);
+
+/** A stable id for a list entry: the stored one when it is sane, else a fresh one, never repeated. */
+function entryId(raw: unknown, prefix: string, index: number, seen: Set<string>): string {
+  let id = typeof raw === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(raw) ? raw : `${prefix}${index + 1}`;
+  while (seen.has(id)) id = `${id}x`;
+  seen.add(id);
+  return id;
+}
+
+function parseStories(raw: unknown): StoryCard[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: StoryCard[] = [];
+  for (const entry of raw.slice(0, MAX_STORIES)) {
+    if (!isRecord(entry)) continue;
+    const text = parseLocalized(entry.text, STORY_CARD_FIELDS);
+    const image = safeUrl(entry.image);
+    if (!Object.keys(text).length && !image) continue;
+    out.push({ id: entryId(entry.id, "s", out.length, seen), text, image, campaignId: campaignIdOf(entry.campaignId) });
+  }
+  return out;
+}
+
+function parseFieldPhotos(raw: unknown): FieldPhoto[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: FieldPhoto[] = [];
+  for (const entry of raw.slice(0, MAX_FIELD_PHOTOS)) {
+    if (!isRecord(entry)) continue;
+    const image = safeUrl(entry.image);
+    if (!image) continue;
+    out.push({ id: entryId(entry.id, "f", out.length, seen), image, text: parseLocalized(entry.text, FIELD_PHOTO_FIELDS), campaignId: campaignIdOf(entry.campaignId) });
+  }
+  return out;
+}
+
+/**
+ * Before the stories became a list, the one featured story kept its project
+ * name, text, picture and campaign on `story` itself. Read that as the first
+ * story of the list, so what the dashboard saved then still shows everywhere.
+ */
+function legacyStory(story: Record<string, unknown>): StoryCard[] | null {
+  const old = parseLocalized(story.text, ["storyProject", "storyText"] as const);
+  const text: LocalizedFields<StoryCardField> = {};
+  for (const locale of CONTENT_LOCALES) {
+    const row = old[locale];
+    if (!row) continue;
+    const kept: Partial<Record<StoryCardField, string>> = {};
+    if (row.storyProject) kept.title = row.storyProject;
+    if (row.storyText) kept.text = row.storyText;
+    if (Object.keys(kept).length) text[locale] = kept;
+  }
+  const image = safeUrl(story.image);
+  const campaignId = campaignIdOf(story.campaignId);
+  if (!Object.keys(text).length && !image && !campaignId) return null;
+  return [{ id: "s1", text, image, campaignId }];
+}
+
 export function parseHomeContent(raw: unknown): HomeContentConfig {
   if (!isRecord(raw)) return structuredClone(DEFAULT_HOME_CONTENT);
   const heroImages = Array.isArray(raw.heroImages)
     ? [...new Set(raw.heroImages.map(safeUrl).filter((u): u is string => Boolean(u)))].slice(0, MAX_HERO_IMAGES)
     : [];
   const story = isRecord(raw.story) ? raw.story : {};
-  const campaignId = typeof story.campaignId === "string" && /^[a-f0-9]{24}$/i.test(story.campaignId) ? story.campaignId : null;
+  const campaignId = campaignIdOf(story.campaignId);
+  const stories = Array.isArray(raw.stories) ? parseStories(raw.stories) : legacyStory(story);
+  const fieldPhotos = Array.isArray(raw.fieldPhotos) ? parseFieldPhotos(raw.fieldPhotos) : null;
   const storiesVideo = isRecord(raw.storiesVideo) ? raw.storiesVideo : {};
   const storiesUrl = safeUrl(storiesVideo.url);
   return {
@@ -160,6 +259,8 @@ export function parseHomeContent(raw: unknown): HomeContentConfig {
       video: parseVideo(story.video),
       videoCover: safeUrl(story.videoCover),
     },
+    stories,
+    fieldPhotos,
     storiesVideo: { url: storiesUrl && youtubeId(storiesUrl) ? storiesUrl : null, cover: safeUrl(storiesVideo.cover) },
   };
 }
@@ -191,6 +292,19 @@ export function validateHomeContentBody(body: unknown): HomeContentConfig {
   const story = isRecord(body.story) ? body.story : {};
   if (isRecord(story.video) && story.video.kind === "youtube" && !youtubeId(String(story.video.url ?? ""))) {
     throw new Error("رابط يوتيوب غير صالح لفيديو القصة");
+  }
+  if (Array.isArray(body.stories)) {
+    if (body.stories.length > MAX_STORIES) throw new Error(`الحد الأقصى ${MAX_STORIES} قصة`);
+    body.stories.forEach((entry, index) => {
+      const text = isRecord(entry) ? parseLocalized(entry.text, STORY_CARD_FIELDS) : {};
+      if (!Object.values(text).some((row) => row?.title)) throw new Error(`القصة ${index + 1}: اكتب اسم المشروع بلغة واحدة على الأقل`);
+    });
+  }
+  if (Array.isArray(body.fieldPhotos)) {
+    if (body.fieldPhotos.length > MAX_FIELD_PHOTOS) throw new Error(`الحد الأقصى ${MAX_FIELD_PHOTOS} صورة في «من الميدان»`);
+    body.fieldPhotos.forEach((entry, index) => {
+      if (!isRecord(entry) || !safeUrl(entry.image)) throw new Error(`صورة «من الميدان» ${index + 1}: ارفع الصورة أو احذف البطاقة`);
+    });
   }
   const storiesVideo = isRecord(body.storiesVideo) ? body.storiesVideo : {};
   if (typeof storiesVideo.url === "string" && storiesVideo.url.trim() && !youtubeId(storiesVideo.url)) {
@@ -240,20 +354,19 @@ export function partnerInitials(name: string): string {
 }
 
 /**
- * The featured story as the homepage draws it, already in the visitor's
- * language. A null text means "use the site's own translation".
+ * The «قصص من الواقع» section as the homepage draws it, already in the
+ * visitor's language. A missing text means "use the site's own translation".
  */
 export interface HomeStoryView {
   text: Partial<Record<StoryTextField, string>>;
-  image: string | null;
-  /** The linked campaign's slug in this language; null sends «ادعم» to all projects. */
-  projectSlug: string | null;
+  /** The project stories (`/dashboard/home-content`); empty shows the site's own story. */
+  cards: StoryCardView[];
   /** What the video box plays in place, if anything. */
   video: { kind: "youtube"; embed: string } | { kind: "file"; src: string } | null;
   videoCover: string | null;
 }
 
-export function storyView(story: HomeStoryConfig, locale: string, projectSlug: string | null): HomeStoryView {
+export function storyView(story: HomeStoryConfig, locale: string, cards: StoryCardView[]): HomeStoryView {
   const text: Partial<Record<StoryTextField, string>> = {};
   /* Only this language's own wording: a field left empty here falls back to
      the site's translation for this language, never to another language. */
@@ -264,9 +377,44 @@ export function storyView(story: HomeStoryConfig, locale: string, projectSlug: s
   const embed = story.video?.kind === "youtube" ? youtubeEmbedUrl(story.video.url) : null;
   return {
     text,
-    image: story.image,
-    projectSlug,
+    cards,
     video: embed ? { kind: "youtube", embed } : story.video?.kind === "file" ? { kind: "file", src: story.video.url } : null,
     videoCover: story.videoCover,
+  };
+}
+
+/** A project story as the public pages draw it, in the visitor's language. */
+export interface StoryCardView {
+  id: string;
+  title: string;
+  text: string;
+  tag: string | null;
+  image: string | null;
+  /** The linked campaign's slug in this language; null sends «ادعم» to all projects. */
+  projectSlug: string | null;
+}
+
+/** A «من الميدان» picture as the achievements page draws it. */
+export interface FieldPhotoView {
+  id: string;
+  image: string;
+  caption: string;
+  projectSlug: string | null;
+}
+
+/**
+ * Only this language's own wording: a story not written in this language is
+ * left out of it, never shown in another language.
+ */
+export function storyCardView(card: StoryCard, locale: string, project: { slug: string; image: string | null } | null): StoryCardView | null {
+  const row = card.text[locale as ContentLocale];
+  if (!row?.title) return null;
+  return {
+    id: card.id,
+    title: row.title,
+    text: row.text ?? "",
+    tag: row.tag ?? null,
+    image: card.image ?? project?.image ?? null,
+    projectSlug: project?.slug ?? null,
   };
 }

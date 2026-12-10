@@ -624,7 +624,7 @@ function PaymentView({ donation }: { donation: DonationDetailsTarget }) {
     <div className="space-y-4">
       <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3">
         {logo ? (
-          <Image src={logo.src} alt={logo.alt} width={96} height={30} className={details.provider === "ALBARAKA" || details.provider === "PAYFOR" ? "h-[30px] w-24 object-cover rounded" : "h-10 w-auto max-w-[96px] object-contain rounded"} />
+          <Image src={logo.src} alt={logo.alt} width={96} height={30} className={details.provider === "ALBARAKA" ? "h-[30px] w-24 object-cover rounded" : details.provider === "PAYFOR" ? "h-[30px] w-auto max-w-[110px] object-contain" : "h-10 w-auto max-w-[96px] object-contain rounded"} />
         ) : (
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100"><CreditCard className="w-5 h-5 text-slate-500" /></div>
         )}

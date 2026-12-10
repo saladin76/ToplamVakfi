@@ -140,6 +140,9 @@
 .mia-scope .fd-trio .fd-ico { margin-bottom: 12px; }
 .mia-scope .fd-trio h3 { margin: 0 0 8px; color: var(--fd-ink-brand); font-size: 17px; font-weight: 900; }
 .mia-scope .fd-trio p { margin: 0; color: var(--fd-muted); font-size: 12.5px; line-height: 1.85; }
+.mia-scope .fd-trio-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; color: var(--fd-muted); font-size: 12.5px; line-height: 1.75; }
+.mia-scope .fd-trio-list li { position: relative; padding-inline-start: 16px; }
+.mia-scope .fd-trio-list li::before { content: ""; position: absolute; inset-inline-start: 2px; top: .72em; width: 6px; height: 6px; border-radius: 50%; background: var(--fd-ink-brand); }
 
 /* Values: the catalogue's five, each name with its definition */
 .mia-scope .fd-values { padding: 22px 24px; margin-top: 16px; }
@@ -300,6 +303,7 @@
 .mia-scope .fd-sr-proj-text p { margin: 0 0 16px; color: var(--fd-muted); font-size: 13px; line-height: 1.85; }
 .mia-scope .fd-sr-proj-text .fd-pill { align-self: flex-start; }
 .mia-scope .fd-sr-proj-img { position: relative; min-height: 240px; background: #0b2440 center / cover no-repeat; }
+.mia-scope .fd-sr-proj--flip .fd-sr-proj-img { order: -1; }
 .mia-scope .fd-tag { position: absolute; z-index: 1; top: 10px; inset-inline-start: 10px; min-height: 26px; display: inline-flex; align-items: center; padding: 0 11px; border-radius: 999px; background: rgba(3,26,54,.82); color: #fff; font-size: 12px; font-weight: 800; }
 
 /* ── FAQ (FAQ.dc.html) ───────────────────────────────────────────────────── */

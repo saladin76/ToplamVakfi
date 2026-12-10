@@ -524,6 +524,14 @@
 .mia-scope .tv-home .fd-text h3 { margin: 0 0 10px; color: var(--brand-ink); font-size: 24px; font-weight: 900; }
 .mia-scope .tv-home .fd-text b { display: block; color: var(--ink); font-size: 14px; font-weight: 800; margin-bottom: 10px; }
 .mia-scope .tv-home .fd-text p { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.85; }
+.mia-scope .tv-home .fd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.mia-scope .tv-home .fd-pager { display: inline-flex; align-items: center; gap: 6px; }
+.mia-scope .tv-home .fd-pager > button:not(.fd-dot) { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(2,52,88,.16); background: #fff; color: var(--brand-ink); cursor: pointer; }
+.mia-scope .tv-home .fd-pager > button:not(.fd-dot):hover { background: var(--brand-ink); color: #fff; }
+.mia-scope .tv-home .fd-pager svg { width: 14px; height: 14px; }
+.mia-scope .tv-home .fd-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: rgba(2,52,88,.2); cursor: pointer; transition: width .2s, background .2s; }
+.mia-scope .tv-home .fd-dot.is-on { width: 22px; background: var(--brand-ink); }
+[dir="ltr"] .mia-scope .tv-home .fd-pager svg, .mia-scope[dir="ltr"] .tv-home .fd-pager svg { transform: scaleX(-1); }
 .mia-scope .tv-home .fd-pill,
 .mia-scope .tv-home .wt-pill { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding-inline: 8px 20px; border-radius: 999px; background: var(--hm-cta); color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 8px 20px rgba(0,162,224,.3); transition: transform .2s; white-space: nowrap; }
 .mia-scope .tv-home .fd-pill:hover,

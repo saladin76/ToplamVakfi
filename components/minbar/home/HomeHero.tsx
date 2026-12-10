@@ -80,9 +80,10 @@ export default function HomeHero({ slides, donate }: { slides: string[]; donate?
             <h1 id="hero-title" className="th-h1">
               {t("titleLead")} <span>{t("titleAccent")}</span>
             </h1>
-            <p className="th-lead">{t("lead")}</p>
+            {/* «قيم سامية، مجتمعات آمنة» leads; «من أجل مجتمعات…» heads the body below it. */}
+            <p className="th-lead">{t("bodyTitle")}</p>
             <p className="th-body">
-              <strong>{t("bodyTitle")}</strong> <span className="th-body-text">{t("body")}</span>
+              <strong>{t("lead")}</strong> <span className="th-body-text">{t("body")}</span>
             </p>
             <div className="th-actions">
               <a className="th-cta" href="#programs">

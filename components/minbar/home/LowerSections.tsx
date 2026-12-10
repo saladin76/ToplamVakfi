@@ -25,12 +25,18 @@ export function StoriesSection({ images, story }: { images: string[]; story?: Ho
   const t = useTranslations("tvHome.stories");
   const stories = miaPath("stories", locale);
   const [playing, setPlaying] = useState(false);
+  const [active, setActive] = useState(0);
   /* Each text is the dashboard's (`/dashboard/home-content`) when set, else the
      site's own translation. */
   const text = (key: "title" | "lead" | "storyTitle" | "storyProject" | "storyText" | "watch" | "caption") => story?.text[key] || t(key);
-  const supportHref = story?.projectSlug ? miaPath("projectDetail", locale, story.projectSlug) : miaPath("projects", locale);
-  const cover = story?.videoCover || story?.image || images[1 % images.length];
+  /* The project stories («قصص من مشاريعنا»), one at a time; none set shows the
+     site's own story. */
+  const cards = story?.cards ?? [];
+  const card = cards.length ? cards[Math.min(active, cards.length - 1)] : null;
+  const supportHref = card?.projectSlug ? miaPath("projectDetail", locale, card.projectSlug) : miaPath("projects", locale);
+  const cover = story?.videoCover || cards[0]?.image || images[1 % images.length];
   const video = story?.video ?? null;
+  const step = (delta: number) => setActive((i) => (i + delta + cards.length) % cards.length);
 
   const playIcon = (
     <span className="fd-play" aria-hidden="true">
@@ -48,14 +54,36 @@ export function StoriesSection({ images, story }: { images: string[]; story?: Ho
           <p>{text("lead")}</p>
         </div>
         <div className="fd-story">
-          <div className="fd-text">
+          <div className="fd-text" aria-live="polite">
             <h3>{text("storyTitle")}</h3>
-            <b>{text("storyProject")}</b>
-            <p>{text("storyText")}</p>
-            <Link className="fd-pill" href={supportHref}>
-              {PILL_ARROW}
-              {t("support")}
-            </Link>
+            <b>{card ? card.title : text("storyProject")}</b>
+            <p>{card ? card.text : text("storyText")}</p>
+            <div className="fd-actions">
+              <Link className="fd-pill" href={supportHref}>
+                {PILL_ARROW}
+                {t("support")}
+              </Link>
+              {cards.length > 1 ? (
+                <div className="fd-pager">
+                  <button type="button" onClick={() => step(-1)} aria-label={t("prevStory")}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  </button>
+                  {cards.map((c, i) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={i === active ? "fd-dot is-on" : "fd-dot"}
+                      onClick={() => setActive(i)}
+                      aria-label={c.title}
+                      aria-current={i === active ? "true" : undefined}
+                    />
+                  ))}
+                  <button type="button" onClick={() => step(1)} aria-label={t("nextStory")}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
           {video && playing ? (
             /* The video plays inside the box, where the cover was. */

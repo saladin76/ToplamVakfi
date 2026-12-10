@@ -4,6 +4,7 @@ import { buildPageMetadata } from "@/lib/seo";
 import { slugFor } from "@/lib/minbar/routes";
 import MinbarMessages from "@/components/minbar/MinbarMessages";
 import ReportsPage from "@/components/minbar/reports/ReportsPage";
+import { readFieldPhotoViews } from "@/lib/minbar/site-content-read";
 
 interface Props {
   params: Promise<{ locale: string }>;
@@ -11,6 +12,9 @@ interface Props {
 
 /** The page's own namespaces, on top of the shell bundle. */
 const NAMESPACES = ["tvImpact"] as const;
+
+/** «من الميدان» is edited in the dashboard; its Save refreshes this page at once, else within a minute. */
+export const revalidate = 60;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -25,10 +29,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** "Our impact"  laid out as `ToplamVakfi-design/Toplum Vakfı Impact.dc.html`. */
 export default async function Achievements({ params }: Props) {
   const { locale } = await params;
+  /* «من الميدان», as `/dashboard/home-content` sets it. */
+  const fieldPhotos = await readFieldPhotoViews(locale);
 
   return (
     <MinbarMessages locale={locale} namespaces={NAMESPACES}>
-      <ReportsPage />
+      <ReportsPage fieldPhotos={fieldPhotos} />
     </MinbarMessages>
   );
 }

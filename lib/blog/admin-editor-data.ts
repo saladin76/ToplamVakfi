@@ -2,16 +2,20 @@ import "server-only";
 
 import getPost from "@/actions/get-post";
 import { prisma } from "@/lib/prisma";
+import { ensureNewsCategory } from "./news-category";
 import { loadDashboardPageData } from "@/lib/dashboard/require-page-permission";
 import { createBlogAdminEditorDataLoaders } from "./admin-editor-data-core";
 
 const editorDataLoaders = createBlogAdminEditorDataLoaders({
   loadDashboardPageData,
   getPost,
-  loadCategories: () =>
-    prisma.postCategory.findMany({
+  /* «الأخبار والشراكات» is always offered, so a post can be filed for the news page. */
+  loadCategories: async () => {
+    await ensureNewsCategory();
+    return prisma.postCategory.findMany({
       orderBy: { name: "asc" },
-    }),
+    });
+  },
   loadCampaigns: () =>
     prisma.campaign.findMany({
       select: { id: true, title: true },

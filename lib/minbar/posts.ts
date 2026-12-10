@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { findNewsCategoryId } from "@/lib/blog/news-category";
 import { pickLocaleSlug, whereByIdOrAnyLocaleSlug } from "@/lib/slug";
 import { pickTranslation, translationLocaleWhere } from "@/lib/i18n/translation-fallback";
 
@@ -352,12 +353,6 @@ export async function listRelatedArticles(
 }
 
 /**
- * Category slugs that identify the newsroom. The dashboard names its categories
- * freely, so several reasonable spellings are accepted rather than one.
- */
-const NEWS_SLUGS = ["news", "akhbar", "الأخبار", "اخبار"];
-
-/**
  * The newsroom feed  the newest published posts filed under a news category.
  *
  * `Minbar/الأخبار.dc.html` ships four placeholder items with an em dash for a
@@ -366,19 +361,19 @@ const NEWS_SLUGS = ["news", "akhbar", "الأخبار", "اخبار"];
  * category slugged `news` and it appears here, dated, linking to the same
  * article page the blog links to.
  *
- * With no such category the list is empty and the page says so. Showing the
- * blog's posts here instead would put the same articles on two URLs.
+ * The category is «الأخبار والشراكات» in the blog editor's category list
+ * (`lib/blog/news-category.ts`). Until a published post is filed under it,
+ * the page lists every published post, so it never stands empty while the
+ * foundation publishes; each item links to the one article page either way.
  */
 export async function listNews(locale: string, take = ARTICLES_PER_PAGE): Promise<MinbarArticle[]> {
   try {
-    const category = await prisma.postCategory.findFirst({
-      where: { OR: [{ slug: { in: NEWS_SLUGS } }, { name: { in: NEWS_SLUGS } }] },
-      select: { id: true },
-    });
-    if (!category) return [];
-
-    const page = await listArticles({ locale, categoryId: category.id, take });
-    return page.items;
+    const categoryId = await findNewsCategoryId();
+    if (categoryId) {
+      const page = await listArticles({ locale, categoryId, take });
+      if (page.items.length) return page.items;
+    }
+    return (await listArticles({ locale, take })).items;
   } catch (err) {
     console.error("listNews failed:", err);
     return [];

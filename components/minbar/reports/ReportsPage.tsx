@@ -7,7 +7,6 @@ import { miaPath } from "@/lib/minbar/routes";
 import { ORG } from "@/lib/minbar/org";
 import { useMinbarMoney } from "@/hooks/useMinbarMoney";
 import {
-  FIELD_PHOTOS,
   GIVING_PATHS,
   IMPACT_BANNER_IMAGE,
   IMPACT_REGIONS,
@@ -15,6 +14,8 @@ import {
   WORLD_MAP,
 } from "@/lib/minbar/achievements";
 import TrustBanner from "./TrustBanner";
+import { cssImage } from "@/lib/minbar/image-url";
+import type { FieldPhotoView } from "@/lib/minbar/site-content";
 
 /**
  * "Our impact"  `ToplamVakfi-design/Toplum Vakfı Impact.dc.html`.
@@ -130,7 +131,15 @@ function WorldMap() {
   );
 }
 
-export default function ReportsPage() {
+const PIN = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </svg>
+);
+
+/** «من الميدان»: the pictures and captions from `/dashboard/home-content` (the site's own until edited). */
+export default function ReportsPage({ fieldPhotos }: { fieldPhotos: FieldPhotoView[] }) {
   const locale = useLocale();
   const rtl = locale === "ar";
   const t = useTranslations("tvImpact");
@@ -223,17 +232,25 @@ export default function ReportsPage() {
             <h2 id="tvi-field-h" className="tvi-h2">{t("field.title")}</h2>
             <p className="tvi-sub">{t("field.sub")}</p>
             <div className="tvi-field">
-              {FIELD_PHOTOS.map((photo) => (
-                <div key={photo.id} className="tvi-field-card" style={{ backgroundImage: `url('${photo.image}')` }}>
+              {fieldPhotos.map((photo) => {
+                const style = { backgroundImage: cssImage(photo.image, 400) };
+                const caption = photo.caption ? (
                   <span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                      <path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z" />
-                      <circle cx="12" cy="10" r="2.5" />
-                    </svg>
-                    {t(`field.${photo.id}`)}
+                    {PIN}
+                    {photo.caption}
                   </span>
-                </div>
-              ))}
+                ) : null;
+                /* A picture tied to a project opens it. */
+                return photo.projectSlug ? (
+                  <Link key={photo.id} href={miaPath("projectDetail", locale, photo.projectSlug)} className="tvi-field-card tvi-field-card--link" style={style} aria-label={photo.caption || undefined}>
+                    {caption}
+                  </Link>
+                ) : (
+                  <div key={photo.id} className="tvi-field-card" style={style} role={photo.caption ? "img" : undefined} aria-label={photo.caption || undefined}>
+                    {caption}
+                  </div>
+                );
+              })}
             </div>
             <div style={{ marginTop: 18 }}>
               <Link className="tvi-pill" href={miaPath("transparency", locale)}>

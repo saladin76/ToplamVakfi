@@ -3,8 +3,8 @@ import { unstable_cache } from "next/cache";
 import { preload } from "react-dom";
 import { LOCALE_SEO, buildPageMetadata, SITE_URL } from "@/lib/seo";
 import type { Locale } from "@/lib/seo";
-import { getProject, listProjects, type MinbarProject } from "@/lib/minbar/projects";
-import { readHomeContent, readPartnerViews } from "@/lib/minbar/site-content-read";
+import { listProjects, type MinbarProject } from "@/lib/minbar/projects";
+import { readHomeContent, readPartnerViews, readStoryCards } from "@/lib/minbar/site-content-read";
 import { storyView } from "@/lib/minbar/site-content";
 import { readQuickDonation } from "@/lib/minbar/quick-donation-read";
 import { quickAllowedProjects, type QuickProject } from "@/lib/minbar/quick-donation";
@@ -53,17 +53,15 @@ const cachedHomeData = unstable_cache(
     const projectsRead = usedLists(layout).has("projects") || quickNeedsProjects ? listProjects(locale) : Promise.resolve([] as MinbarProject[]);
     const ways = visibleSections(layout).includes("ways");
     const shown = visibleSections(layout);
-    const [lists, zakat, allProjects, storyProject, partners] = await Promise.all([
+    const [lists, zakat, allProjects, storyCards, partners] = await Promise.all([
       resolveHomeLists(locale, layout, projectsRead),
       ways ? readZakatTarget(locale) : Promise.resolve(null),
       projectsRead,
-      shown.includes("stories") && homeContent.story.campaignId
-        ? getProject(homeContent.story.campaignId, locale).catch(() => null)
-        : Promise.resolve(null),
+      shown.includes("stories") ? readStoryCards(locale, homeContent) : Promise.resolve([]),
       shown.includes("partners") ? readPartnerViews(locale) : Promise.resolve([]),
     ]);
     /* The dashboard-edited parts (`/dashboard/home-content`, `/dashboard/partners`). */
-    const story = storyView(homeContent.story, locale, storyProject?.slug ?? null);
+    const story = storyView(homeContent.story, locale, storyCards);
     const heroImages = homeContent.heroImages;
     /* Only what the select shows reaches the page: a whole project per option
        cost ~90 KB of inline payload. */

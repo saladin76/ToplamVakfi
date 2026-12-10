@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { queueAuditLog, auditActorFromDashboardSession } from "@/lib/audit-log";
 import { parseHomeContent, parsePartners, validateHomeContentBody, validatePartnersBody } from "@/lib/minbar/site-content";
-import { defaultPartnerItems } from "@/lib/minbar/site-content-read";
+import { defaultPartnerItems, withContentDefaults } from "@/lib/minbar/site-content-read";
 import { messagesFor } from "@/i18n/locale-messages";
 
 /** The story's current wording in Arabic, shown as placeholders in the dashboard. */
@@ -47,7 +47,7 @@ export async function GET() {
     });
     const partners = parsePartners(row?.partners ?? null);
     return NextResponse.json({
-      home: parseHomeContent(row?.homeContent ?? null),
+      home: withContentDefaults(parseHomeContent(row?.homeContent ?? null)),
       partners: partners ?? { items: defaultPartnerItems() },
       partnersCustomised: partners !== null,
       storyDefaults: storyDefaults(),
@@ -87,7 +87,7 @@ export async function PUT(request: NextRequest) {
       select: { homeContent: true, partners: true, updatedAt: true },
     });
 
-    /* Homepage, stories page and partnerships page read this through a 60 s cache. */
+    /* Homepage, stories, achievements and partnerships pages read this through a 60 s cache. */
     revalidateTag("minbar-home", { expire: 0 });
 
     const actor = auditActorFromDashboardSession(session!);
@@ -96,7 +96,7 @@ export async function PUT(request: NextRequest) {
       action: body.section === "home" ? "HOME_CONTENT_UPDATE" : "PARTNERS_UPDATE",
       messageAr:
         body.section === "home"
-          ? `${actor.actorName ?? "مسؤول"} عدّل محتوى الصفحة الرئيسية (السلايدر والقصة والفيديو)`
+          ? `${actor.actorName ?? "مسؤول"} عدّل محتوى الصفحة الرئيسية (السلايدر والقصص والفيديو وصور «من الميدان»)`
           : `${actor.actorName ?? "مسؤول"} عدّل قائمة الشركاء`,
       entityType: "GlobalSettings",
       entityId: settings.id,
@@ -104,7 +104,7 @@ export async function PUT(request: NextRequest) {
 
     const partners = parsePartners(saved.partners);
     return NextResponse.json({
-      home: parseHomeContent(saved.homeContent),
+      home: withContentDefaults(parseHomeContent(saved.homeContent)),
       partners: partners ?? { items: defaultPartnerItems() },
       partnersCustomised: partners !== null,
       updatedAt: saved.updatedAt,

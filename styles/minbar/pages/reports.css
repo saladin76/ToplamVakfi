@@ -351,3 +351,8 @@
 .mia-scope .lgx-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 16px; color: #0077b3; font-size: 13px; font-weight: 700; }
 .mia-scope .lgx-back:hover { color: #00a2e0; }
 @media (max-width: 560px) { .mia-scope .lgx-page { padding: 32px 16px 56px; } }
+
+/* A «من الميدان» picture tied to a project opens it. */
+.mia-scope .tvi-field-card--link { display: block; transition: transform .2s ease, box-shadow .2s ease; }
+.mia-scope .tvi-field-card--link:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(2,52,88,.18); }
+.mia-scope .tvi-field-card--link:focus-visible { outline: 3px solid #1ca3ec; outline-offset: 3px; }

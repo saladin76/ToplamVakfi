@@ -4,6 +4,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/options";
 import { requireAdminOrDashboardPermission } from "@/lib/dashboard/api-auth";
 import { CONFIG, parseKind } from "@/lib/content-editor/contracts";
 import { prisma } from "@/lib/prisma";
+import { ensureNewsCategory } from "@/lib/blog/news-category";
 import {
   campaignWorkspaceWhere,
   HAS_CATEGORY_PAGE_LIBRARY,
@@ -22,6 +23,8 @@ export async function GET(
   );
   if (denied) return denied;
   try {
+    /* «الأخبار والشراكات» must be pickable before a post can reach the news page. */
+    if (kind === "blog") await ensureNewsCategory();
     const [categories, campaigns, postCategories, posts] = await Promise.all([
       kind === "campaigns"
         ? prisma.category.findMany({ select: { id: true, name: true } })

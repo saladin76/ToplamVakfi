@@ -144,7 +144,16 @@ export default function AboutPage() {
                         </svg>
                       </span>
                       <h3>{t(card.title)}</h3>
-                      <p>{t(card.text)}</p>
+                      {card.title === "goalTitle" ? (
+                        /* The goals read as points, one per line. */
+                        <ul className="fd-trio-list">
+                          {GOALS.map((key) => (
+                            <li key={key}>{t(`goalsList.${key}`)}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>{t(card.text)}</p>
+                      )}
                     </article>
                   ))}
                 </div>
